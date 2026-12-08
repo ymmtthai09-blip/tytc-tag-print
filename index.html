@@ -209,6 +209,13 @@ body{font-family:'IBM Plex Sans Thai',sans-serif;background:var(--bg);color:var(
 .sup-hint{font-size:11px;color:var(--txt3);margin:-4px 0 8px;line-height:1.4}
 .dd-sec{padding:4px 10px;font-size:10px;font-weight:600;color:var(--txt3);background:var(--surf2);text-transform:uppercase;letter-spacing:.4px}
 
+/* PRINT LOG */
+.log-banner{display:none;margin-bottom:1rem;padding:10px 14px;border-radius:var(--r);background:rgba(232,160,32,.14);border:1px solid rgba(232,160,32,.55);color:#6b4600;font-size:13px;font-weight:600;gap:8px;align-items:center;flex-wrap:wrap}
+.log-sum{display:flex;gap:8px;flex-wrap:wrap}
+.log-card{background:var(--surf2);border:1px solid var(--bdr);border-radius:var(--rs);padding:8px 14px;min-width:120px}
+.log-card b{display:block;font-size:20px;font-family:'IBM Plex Mono',monospace;color:var(--blue)}
+.log-card span{font-size:11px;color:var(--txt3)}
+
 /* PRINT */
 @media print{
   body{background:#fff}
@@ -263,12 +270,15 @@ body{font-family:'IBM Plex Sans Thai',sans-serif;background:var(--bg);color:var(
     </div>
   </div>
 
+  <div id="log-banner" class="log-banner"></div>
+
   <!-- TABS -->
   <div class="tabs">
     <button class="tbtn act" onclick="sw('bag',this)">🛍 Tag หน้าถุง</button>
     <button class="tbtn" onclick="sw('box',this)">📦 Tag หน้า Box</button>
     <button class="tbtn" onclick="sw('rm',this)">📥 Tag รับวัตถุดิบ (FIFO)</button>
     <button class="tbtn" id="tab-queue" onclick="sw('queue',this)">🖨 คิวพิมพ์ <span class="badge" id="qbadge">0</span></button>
+    <button class="tbtn" id="tab-log" onclick="sw('log',this)">📒 ประวัติการพิมพ์</button>
   </div>
 
   <!-- ══ TAB BAG ══ -->
@@ -584,6 +594,37 @@ body{font-family:'IBM Plex Sans Thai',sans-serif;background:var(--bg);color:var(
           </div>
           <div class="canvas" id="prev-rm"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB LOG (PRINT HISTORY) ══ -->
+  <div id="t-log" style="display:none">
+    <div class="card">
+      <div class="card-hdr">📒 ประวัติการพิมพ์ — บันทึกอัตโนมัติทุกครั้งที่สั่งพิมพ์ (เก็บในเบราว์เซอร์เครื่องนี้)</div>
+      <div class="card-body">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+          <div class="fld" style="margin:0;min-width:180px"><label>เดือน</label><select id="log-month" onchange="logRender()"></select></div>
+          <div class="fld" style="margin:0;flex:1;min-width:200px"><label>ค้นหา (บริษัท / Part / LOT / Supplier)</label><input id="log-q" placeholder="พิมพ์เพื่อค้นหา…" oninput="logRender()"></div>
+          <button class="btn btn-grn" style="width:auto;margin:0;padding:8px 16px" onclick="logExport()">⬇️ ส่งออก Excel (เดือนที่เลือก)</button>
+        </div>
+        <div id="log-sum" class="log-sum"></div>
+        <div id="log-bycus" style="margin:10px 0 12px"></div>
+        <div id="log-empty" style="text-align:center;padding:2rem;color:var(--txt3);font-size:13px">ยังไม่มีประวัติในเดือนนี้ — จะบันทึกให้อัตโนมัติเมื่อกด "พิมพ์ทันที" หรือ "พิมพ์ทั้งหมด"</div>
+        <div class="dtbl-wrap" style="max-height:480px" id="log-tbl">
+          <table class="qtbl"><thead><tr><th>วัน-เวลา</th><th>ชนิด</th><th>บริษัท</th><th>Part / Material</th><th>Part No.</th><th>LOT</th><th>Qty/ใบ</th><th>ใบ</th><th>Box No.</th><th>สถานะ / หมายเหตุ</th><th></th></tr></thead><tbody id="log-body"></tbody></table>
+        </div>
+        <div id="log-more" style="font-size:11px;color:var(--txt3);margin-top:4px"></div>
+        <hr style="border:none;border-top:1px solid var(--bdr);margin:14px 0">
+        <div style="font-size:12px;font-weight:600;color:var(--txt2);margin-bottom:6px">🛟 สำรองข้อมูล</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="chk-chip" onclick="logBackupJSON()">⬇️ สำรองทั้งหมด (JSON)</button>
+          <button class="chk-chip" onclick="document.getElementById('log-restore').click()">⬆️ กู้คืนจากไฟล์ JSON</button>
+          <button class="chk-chip" onclick="logPurge()">🗑 ลบข้อมูลเก่ากว่า 13 เดือน (ที่สำรอง Excel แล้ว)</button>
+          <input type="file" id="log-restore" accept=".json" style="display:none" onchange="logRestoreJSON(this.files[0])">
+        </div>
+        <div id="log-usage" style="font-size:11px;color:var(--txt3);margin-top:8px"></div>
+        <div style="font-size:11px;color:var(--txt3);margin-top:4px;line-height:1.6">ℹ️ ประวัติเก็บในเบราว์เซอร์ของเครื่องนี้ — อย่าล้างข้อมูลเบราว์เซอร์ (Cookies/Site data) และใช้ลิงก์เว็บเดิมทุกครั้ง · ระบบเตือนให้ดาวน์โหลด Excel ของเดือนที่ผ่านมาเมื่อขึ้นเดือนใหม่ · บันทึกเมื่อสั่งพิมพ์ (ระบบยืนยันไม่ได้ว่าเครื่องพิมพ์ออกกระดาษจริง)</div>
       </div>
     </div>
   </div>
@@ -1212,7 +1253,7 @@ function addQ(type){
   let item;
   const copies = parseInt(type==='bag'?v('bg-copies'):v('bx-copies'))||1;
   if(type==='bag'){
-    const d={name:v('bg-name'),no:v('bg-no'),mat:v('bg-mat'),pic:v('bg-pic'),lot:v('bg-lot'),qty:v('bg-qty'),total:v('bg-total'),rohs:document.getElementById('bg-rohs')?.checked||false,typeLabel:'',status:bgStatus,issue:v('bg-issue'),copies};
+    const d={cus:v('bg-cus'),name:v('bg-name'),no:v('bg-no'),mat:v('bg-mat'),pic:v('bg-pic'),lot:v('bg-lot'),qty:v('bg-qty'),total:v('bg-total'),rohs:document.getElementById('bg-rohs')?.checked||false,typeLabel:'',status:bgStatus,issue:v('bg-issue'),copies};
     if(!d.name&&!d.no){alert('กรุณาเลือกสินค้า หรือกรอก Part Name / Part No. เอง (โหมด Tag เปล่า)');return;}
     item={type:'bag',...d};
   } else {
@@ -1608,8 +1649,10 @@ function layoutTagsOnPages(items){
 function openPrint(tagItems){
   const pagesHtml = layoutTagsOnPages(tagItems);
   const w = window.open('', '_blank', 'width=1050,height=820');
+  if(!w){ alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กรุณาอนุญาต Pop-up สำหรับเว็บนี้แล้วลองใหม่'); return false; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Print Tags — TYTC</title>${getPrintStyles()}</head><body>${pagesHtml}<script>setTimeout(()=>{window.print();},600)<\/script></body></html>`);
   w.document.close();
+  return true;
 }
 
 // Confirm the correct colored paper is loaded before sending non-normal-status tags to print.
@@ -1623,14 +1666,15 @@ function confirmPaperColors(statusKeys){
 function printNow(type){
   if(type==='rm') return rmPrint();
   if(!confirmLot(type==='bag'?'bg':'bx')) return;
-  const items=[];
+  const items=[]; let job;
   if(type==='bag'){
-    const d={name:v('bg-name'),no:v('bg-no'),mat:v('bg-mat'),pic:v('bg-pic'),lot:v('bg-lot'),qty:v('bg-qty'),total:v('bg-total'),rohs:document.getElementById('bg-rohs')?.checked||false,status:bgStatus,issue:v('bg-issue')};
+    const d={cus:v('bg-cus'),name:v('bg-name'),no:v('bg-no'),mat:v('bg-mat'),pic:v('bg-pic'),lot:v('bg-lot'),qty:v('bg-qty'),total:v('bg-total'),rohs:document.getElementById('bg-rohs')?.checked||false,status:bgStatus,issue:v('bg-issue')};
     if(!confirmPaperColors([d.status])) return;
     const n=parseInt(v('bg-copies'))||1;
     const total=parseInt(d.total)||0,qty=parseInt(d.qty)||0;
     const totalC=(total&&qty)?(Math.floor(total/qty)+(total%qty>0?1:0)):n;
     for(let i=1;i<=n;i++) items.push({type:'bag',status:d.status,html:buildPrintBagTag(d,i,totalC)});
+    job={type:'bag',...d,copies:n};
   } else {
     const startBox=parseInt(v('bx-startbox'))||1;
     const d={cus:v('bx-cus'),name:v('bx-name'),no:v('bx-no'),mat:v('bx-mat'),cuslot:v('bx-cuslot'),lot:v('bx-lot'),del:v('bx-del'),qty:v('bx-qty'),total:v('bx-total'),rohs:document.getElementById('bx-rohs')?.checked||false,status:bxStatus,issue:v('bx-issue')};
@@ -1639,8 +1683,9 @@ function printNow(type){
     const total=parseInt(d.total)||0,qty=parseInt(d.qty)||0;
     const totalC=(total&&qty)?(Math.floor(total/qty)+(total%qty>0?1:0)):n;
     for(let i=1;i<=n;i++) items.push({type:'box',status:d.status,html:buildPrintBoxTag(d,startBox+i-1,startBox+totalC-1,i,totalC)});
+    job={type:'box',...d,copies:n,startBox};
   }
-  openPrint(items);
+  if(openPrint(items)) logJobs([job]);
 }
 
 function printQueue(){
@@ -1656,7 +1701,7 @@ function printQueue(){
       else items.push({type:'box',status:item.status,html:buildPrintBoxTag(item,startBox+i-1,startBox+totalC-1,i,totalC)});
     }
   });
-  openPrint(items);
+  if(openPrint(items)) logJobs(queue.map(q=>({...q})));
 }
 
 // ══════════════════════════════════════════
@@ -1804,7 +1849,7 @@ function rmDownloadTemplate(){
 
 function rmGet(){
   return {
-    chk:rmChk.slice(), qc:rmQc,
+    chk:rmChk.slice(), qc:rmQc, cus:v('rm-cus'), usedBy:(document.getElementById('rm-used').textContent||'').replace(/^ใช้กับ:\s*/,''),
     date:v('rm-date'), monthSel:rmMonthSel, lot:v('rm-lot').trim(),
     showLot:document.getElementById('rm-showlot').checked,
     sup:v('rm-sup'), name:v('rm-name'), spec:v('rm-spec'),
@@ -1908,7 +1953,7 @@ function rmPrint(){
   const d = rmGet(); rmRemember(d);
   const items=[];
   for(let i=0;i<d.copies;i++) items.push({type:'rm', status:'normal', html:buildRmTag(d)});
-  openPrint(items);
+  if(openPrint(items)) logJobs([{type:'rm',...d}]);
 }
 function clrRm(){
   ['rm-cus','rm-name','rm-spec','rm-sup','rm-kgs','rm-coil','rm-po'].forEach(id=>document.getElementById(id).value='');
@@ -1990,12 +2035,172 @@ function rmSelMat(i){
 function rmNameInput(){ rmCurSups=[]; rmSetSupHint(); document.getElementById('rm-used').textContent=''; rmMatDD(); rmRender(); }
 
 // ══════════════════════════════════════════
+//  PRINT LOG (ประวัติการพิมพ์) — เก็บในเบราว์เซอร์เครื่องนี้ + ส่งออก Excel รายเดือน
+// ══════════════════════════════════════════
+const LOG_KEY = 'tytc_print_log', LOG_EXP = 'tytc_log_exported';
+const LOG_TYPE = {bag:'Tag ถุง', box:'Tag Box', rm:'Tag รับวัตถุดิบ (FIFO)'};
+const pad2 = x => String(x).padStart(2,'0');
+function logLoad(){ const a = lsGet(LOG_KEY, []); return Array.isArray(a) ? a : []; }
+function logSaveAll(a){
+  try{ localStorage.setItem(LOG_KEY, JSON.stringify(a)); return true; }
+  catch(e){ alert('⚠️ บันทึกประวัติการพิมพ์ไม่สำเร็จ (พื้นที่เก็บข้อมูลเต็มหรือเบราว์เซอร์บล็อก)\nกรุณาสำรองข้อมูลที่แท็บ "ประวัติการพิมพ์" แล้วลบข้อมูลเก่า'); return false; }
+}
+function jobToRec(j, now){
+  const rec = {
+    id: now.ms+'-'+Math.random().toString(36).slice(2,6),
+    d: now.d, t: now.t, m: now.d.slice(0,7), type: j.type,
+    cus: j.cus||'', name: j.name||'', no: j.no||'', mat: j.mat||'', spec:'',
+    lot: j.lot||'', qty: j.qty||'', total: j.total||'', copies: j.copies||1,
+    box:'', status:'', issue: j.issue||'', sup:'', po:'', pic: j.pic||'', fifo:'', usedBy:'', qc:''
+  };
+  if(j.type==='box'){ const st=j.startBox||1; rec.box = rec.copies>1 ? st+'–'+(st+rec.copies-1) : String(st); }
+  if(j.type==='rm'){
+    rec.mat=''; rec.spec=j.spec||'';
+    rec.qty = (j.kgs||'-')+' Kgs / '+(j.coil||'-')+' '+(j.unit||'Coil');
+    rec.sup=j.sup||''; rec.po=j.po||''; rec.fifo=rmMonthInfo(j.date,j.monthSel).name;
+    rec.usedBy=j.usedBy||''; rec.qc=j.qc?'PASS':''; rec.rdate=j.date||'';
+  } else {
+    const st = STATUS_DEFS[j.status]; if(st && st.short) rec.status = st.short;
+  }
+  return rec;
+}
+function logJobs(jobs){
+  try{
+    const n = new Date();
+    const now = {ms:n.getTime(), d:todayISO(), t:pad2(n.getHours())+':'+pad2(n.getMinutes())+':'+pad2(n.getSeconds())};
+    const arr = logLoad();
+    jobs.forEach(j=>arr.push(jobToRec(j, now)));
+    logSaveAll(arr);
+    logCheckBanner();
+  }catch(e){ console.error('log error', e); }
+}
+function logExportedMonths(){ return lsGet(LOG_EXP, []); }
+
+// ── Banner: เตือนสำรองข้อมูลของเดือนที่ผ่านมา ──
+function logCheckBanner(){
+  const el = document.getElementById('log-banner'); if(!el) return;
+  const cur = todayISO().slice(0,7), done = logExportedMonths();
+  const months = [...new Set(logLoad().map(r=>r.m))].filter(m=>m<cur && !done.includes(m)).sort();
+  if(!months.length){ el.style.display='none'; return; }
+  el.style.display='flex';
+  el.innerHTML = `<span>📒 ถึงเวลาสำรองประวัติการพิมพ์แล้ว — ยังไม่ได้สำรองเดือน:</span>` +
+    months.map(m=>`<button class="chk-chip" style="border-color:#c98a00;color:#6b4600" onclick="logExport('${m}')">⬇️ ${m} (Excel)</button>`).join('') +
+    `<button class="chk-chip" onclick="sw('log',document.getElementById('tab-log'))">เปิดดูประวัติ</button>`;
+}
+
+// ── หน้าจอประวัติการพิมพ์ ──
+function logRender(){
+  const all = logLoad();
+  const sel = document.getElementById('log-month'), prev = sel.value;
+  const months = [...new Set(all.map(r=>r.m))].sort().reverse();
+  const cur = todayISO().slice(0,7);
+  if(!months.includes(cur)) months.unshift(cur);
+  sel.innerHTML = `<option value="all">ทุกเดือน</option>` + months.map(m=>`<option value="${m}">${m}${logExportedMonths().includes(m)?' ✓ สำรองแล้ว':''}</option>`).join('');
+  sel.value = (prev && (prev==='all'||months.includes(prev))) ? prev : cur;
+  const month = sel.value, q = v('log-q').toLowerCase().trim();
+  let rows = all.filter(r=>(month==='all'||r.m===month) && (!q || Object.values(r).join(' ').toLowerCase().includes(q)));
+  rows.sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));
+  const tags = rows.reduce((s,r)=>s+(+r.copies||0),0);
+  const byType = {bag:0,box:0,rm:0}; rows.forEach(r=>byType[r.type]=(byType[r.type]||0)+(+r.copies||0));
+  document.getElementById('log-sum').innerHTML =
+    `<div class="log-card"><b>${rows.length}</b><span>รายการสั่งพิมพ์</span></div>`+
+    `<div class="log-card"><b>${tags}</b><span>Tag ทั้งหมด (ใบ)</span></div>`+
+    `<div class="log-card"><b>${byType.bag}</b><span>Tag ถุง</span></div>`+
+    `<div class="log-card"><b>${byType.box}</b><span>Tag Box</span></div>`+
+    `<div class="log-card"><b>${byType.rm}</b><span>Tag รับวัตถุดิบ</span></div>`;
+  // สรุปตามบริษัท
+  const g = {};
+  rows.forEach(r=>{ const k = r.cus || (r.type==='rm'?'วัตถุดิบ (FIFO)':'(ไม่ระบุบริษัท)'); g[k]=g[k]||{j:0,t:0}; g[k].j++; g[k].t+=(+r.copies||0); });
+  const gk = Object.keys(g).sort((a,b)=>g[b].t-g[a].t);
+  document.getElementById('log-bycus').innerHTML = gk.length ? gk.map(k=>`<span class="chip" style="margin:2px 4px 2px 0">${esc(k)} · ${g[k].t} ใบ (${g[k].j} งาน)</span>`).join('') : '';
+  document.getElementById('log-empty').style.display = rows.length ? 'none' : '';
+  document.getElementById('log-tbl').style.display = rows.length ? '' : 'none';
+  document.getElementById('log-body').innerHTML = rows.slice(0,500).map(r=>{
+    const name = r.type==='rm' ? `${esc(r.name)} <span style="color:var(--txt3)">${esc(r.spec)}</span>` : esc(r.name);
+    const note = [r.status&&('<b>'+esc(r.status)+'</b>'), r.issue&&esc(r.issue), r.type==='rm'&&r.sup&&('Supplier: '+esc(r.sup)), r.type==='rm'&&r.po&&('PO: '+esc(r.po)), r.type==='rm'&&('สี '+esc(r.fifo))].filter(Boolean).join(' · ');
+    return `<tr><td class="mono">${r.d}<br>${r.t}</td><td><span class="chip ${r.type==='bag'?'bag':''}">${LOG_TYPE[r.type]||r.type}</span></td>
+      <td>${esc(r.cus)||'-'}</td><td>${name||'-'}</td><td class="mono">${esc(r.no)||'-'}</td><td class="mono">${esc(r.lot)||'-'}</td>
+      <td>${esc(r.qty)||'-'}</td><td><b>${r.copies}</b></td><td class="mono">${esc(r.box)||'-'}</td>
+      <td style="max-width:200px;white-space:normal;font-size:11.5px;color:var(--txt2)">${note||'-'}</td>
+      <td><button class="delbtn" title="ลบรายการนี้" onclick="logDel('${r.id}')">✕</button></td></tr>`;
+  }).join('');
+  document.getElementById('log-more').textContent = rows.length>500 ? `แสดง 500 รายการล่าสุดจาก ${rows.length} — ใช้ช่องค้นหาหรือเลือกเดือนเพื่อดูเพิ่ม (ไฟล์ Excel มีครบทุกรายการ)` : '';
+  let kb = 0; try{ kb = Math.round((localStorage.getItem(LOG_KEY)||'').length/1024); }catch(e){}
+  document.getElementById('log-usage').textContent = `ข้อมูลทั้งหมด ${all.length} รายการ · ใช้พื้นที่ประมาณ ${kb} KB (จำกัดราว 5,000 KB)`;
+}
+function logDel(id){
+  if(!confirm('ลบรายการประวัติรายการนี้?')) return;
+  logSaveAll(logLoad().filter(r=>r.id!==id)); logRender(); logCheckBanner();
+}
+
+// ── ส่งออก Excel รายเดือน ──
+function logExport(month){
+  month = month || document.getElementById('log-month').value;
+  const all = logLoad().filter(r=>month==='all'||r.m===month).sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t));
+  if(!all.length){ alert('ไม่มีข้อมูลในเดือนที่เลือก'); return; }
+  const head = ['วันที่','เวลา','ชนิด Tag','บริษัท (Customer)','Part Name / Material','Part No.','Material / สเปก','LOT','Qty ต่อใบ','จำนวนใบ','Box No.','สถานะ','ปัญหา / สาเหตุ','Supplier','PO','สี FIFO','QC Pass','ผู้ตรวจ'];
+  const rows = [head].concat(all.map(r=>[r.d,r.t,LOG_TYPE[r.type]||r.type,r.cus,r.name,r.no,r.type==='rm'?r.spec:r.mat,r.lot,r.qty,+r.copies||0,r.box,r.status,r.issue,r.sup,r.po,r.fifo,r.qc,r.pic]));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [10,9,20,30,30,18,18,10,16,9,9,10,28,24,14,12,8,14].map(w=>({wch:w}));
+  // สรุปตามบริษัท / Part
+  const g = {};
+  all.forEach(r=>{ const k=[r.type,r.cus,r.no,r.name].join('|'); g[k]=g[k]||{type:LOG_TYPE[r.type]||r.type,cus:r.cus,no:r.no,name:r.name,jobs:0,tags:0,first:r.d,last:r.d}; g[k].jobs++; g[k].tags+=(+r.copies||0); g[k].last=r.d; });
+  const sum = [['ชนิด Tag','บริษัท (Customer)','Part No.','Part Name / Material','จำนวนครั้งที่สั่งพิมพ์','รวม Tag (ใบ)','พิมพ์ครั้งแรก','พิมพ์ล่าสุด']]
+    .concat(Object.values(g).sort((a,b)=>(a.cus||'').localeCompare(b.cus||'')||(a.name||'').localeCompare(b.name||'')).map(x=>[x.type,x.cus,x.no,x.name,x.jobs,x.tags,x.first,x.last]));
+  const ws2 = XLSX.utils.aoa_to_sheet(sum);
+  ws2['!cols'] = [20,30,18,30,14,12,12,12].map(w=>({wch:w}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'ประวัติการพิมพ์');
+  XLSX.utils.book_append_sheet(wb, ws2, 'สรุปตามบริษัท-Part');
+  XLSX.writeFile(wb, month==='all' ? `Print_Log_ALL_${todayISO()}.xlsx` : `Print_Log_${month}.xlsx`);
+  if(month!=='all'){ const d = logExportedMonths(); if(!d.includes(month)){ d.push(month); lsSet(LOG_EXP, d); } }
+  logCheckBanner(); if(document.getElementById('t-log').style.display!=='none') logRender();
+}
+
+// ── สำรอง/กู้คืนทั้งหมด (JSON) ──
+function logBackupJSON(){
+  const blob = new Blob([JSON.stringify({app:'TYTC TAG PRINT',version:1,saved:new Date().toISOString(),log:logLoad(),exportedMonths:logExportedMonths()})],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Print_Log_backup_${todayISO()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+function logRestoreJSON(file){
+  if(!file) return;
+  const rd = new FileReader();
+  rd.onload = e => {
+    try{
+      const o = JSON.parse(e.target.result);
+      if(!o || !Array.isArray(o.log)) throw new Error('ไม่ใช่ไฟล์สำรองของโปรแกรมนี้');
+      const cur = logLoad(), ids = new Set(cur.map(r=>r.id));
+      let add = 0; o.log.forEach(r=>{ if(r && r.id && !ids.has(r.id)){ cur.push(r); ids.add(r.id); add++; } });
+      logSaveAll(cur);
+      const d = logExportedMonths(); (o.exportedMonths||[]).forEach(m=>{ if(!d.includes(m)) d.push(m); }); lsSet(LOG_EXP, d);
+      alert(`กู้คืนสำเร็จ — เพิ่ม ${add} รายการ (ข้ามรายการที่มีอยู่แล้ว ${o.log.length-add})`);
+      logRender(); logCheckBanner();
+    }catch(err){ alert('กู้คืนไม่สำเร็จ: '+err.message); }
+    document.getElementById('log-restore').value='';
+  };
+  rd.readAsText(file);
+}
+// ลบข้อมูลเก่ากว่า 13 เดือน เฉพาะเดือนที่สำรองเป็น Excel แล้ว
+function logPurge(){
+  const n = new Date(); n.setMonth(n.getMonth()-13);
+  const cutoff = n.getFullYear()+'-'+pad2(n.getMonth()+1), done = logExportedMonths();
+  const all = logLoad(), old = all.filter(r=>r.m<cutoff);
+  const del = old.filter(r=>done.includes(r.m)), keep = old.length-del.length;
+  if(!old.length){ alert('ไม่มีข้อมูลที่เก่ากว่า 13 เดือน'); return; }
+  if(!del.length){ alert(`มีข้อมูลเก่ากว่า 13 เดือน ${old.length} รายการ แต่ยังไม่ได้สำรองเป็น Excel — กรุณาสำรองก่อน`); return; }
+  if(!confirm(`ลบข้อมูลก่อนเดือน ${cutoff} ที่สำรองเป็น Excel แล้ว จำนวน ${del.length} รายการ?`+(keep?`\n(ข้อมูลที่ยังไม่ได้สำรอง ${keep} รายการจะไม่ถูกลบ)`:''))) return;
+  const ids = new Set(del.map(r=>r.id)); logSaveAll(all.filter(r=>!ids.has(r.id))); logRender();
+}
+
+// ══════════════════════════════════════════
 //  HELPERS
 // ══════════════════════════════════════════
 function sw(name,el){
   document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('act'));
   el.classList.add('act');
-  ['bag','box','rm','queue'].forEach(t=>document.getElementById('t-'+t).style.display=t===name?'':'none');
+  ['bag','box','rm','queue','log'].forEach(t=>document.getElementById('t-'+t).style.display=t===name?'':'none');
+  if(name==='log') logRender();
 }
 function clrBag(){
   ['bg-cus','bg-name','bg-no','bg-mat','bg-pic','bg-lot','bg-qty','bg-total','bg-issue'].forEach(id=>document.getElementById(id).value='');
@@ -2031,6 +2236,8 @@ document.getElementById('rm-date').value = todayISO();
 document.getElementById('rm-lot').value = lotFromISO(todayISO());
 document.getElementById('rm-pic').value = lsGet('tytc_rm_pic','');
 buildFifoLegend(); rmRender();
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+logCheckBanner();
 document.getElementById('prev-rm').addEventListener('click', e=>{
   const ck = e.target.closest('.rmt-ck[data-r]');
   if(ck){ rmToggleChk(+ck.dataset.r, +ck.dataset.o); return; }
